@@ -47,6 +47,13 @@ export default function TabLayout() {
           tabBarIcon: getIcon('scope', 'locate'),
         }}
       />
+      <Tabs.Screen
+        name="explore"
+        options={{
+          title: 'Explore',
+          tabBarIcon: getIcon('paperplane.fill', 'send'),
+        }}
+      />
     </Tabs>
   );
 }

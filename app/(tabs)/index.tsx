@@ -1,21 +1,15 @@
-/**
- * Home.tsx - Essential React Native Components Teaching Example
- * Demonstrates all core React Native components a beginner must know
- * Interactive examples with TypeScript for learning purposes
- */
-
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Button,
   Dimensions,
-  FlatList,
   Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -24,505 +18,1003 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-} from 'react-native';
+} from "react-native";
 
-// TypeScript interfaces
+/* ===================================================================
+   📱 REACT NATIVE + TYPESCRIPT COMPLETE LEARNING GUIDE
+   - ปรับแก้เพื่อลบการ nested VirtualizedLists (FlatList) ภายใน ScrollView
+   =================================================================== */
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  avatar?: string;
+  isActive: boolean;
+}
+
 interface ListItem {
   id: string;
   title: string;
-  description: string;
+  subtitle?: string;
+  category: "work" | "personal" | "other";
+  priority: number;
+  createdAt: Date;
 }
 
-interface ComponentTip {
-  name: string;
-  tip: string;
-}
+const MOCK_USERS: User[] = [
+  {
+    id: 1,
+    name: "สมชาย ใจดี",
+    email: "somchai@example.com",
+    avatar: "https://picsum.photos/100/100?random=1",
+    isActive: true,
+  },
+  {
+    id: 2,
+    name: "สมหญิง ใจงาม",
+    email: "somying@example.com",
+    isActive: false,
+  },
+];
 
-const Home: React.FC = () => {
-  // State management with hooks
-  const [counter, setCounter] = useState<number>(0);
-  const [textInput, setTextInput] = useState<string>('');
-  const [modalVisible, setModalVisible] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [imageError, setImageError] = useState<boolean>(false);
-  const [tipsModalVisible, setTipsModalVisible] = useState<boolean>(false);
+const MOCK_ITEMS: ListItem[] = Array.from({ length: 12 }, (_, index) => ({
+  id: `item-${index + 1}`,
+  title: `Task ${index + 1}`,
+  subtitle: `Description for task ${index + 1}`,
+  category: ["work", "personal", "other"][index % 3] as ListItem["category"],
+  priority: Math.floor(Math.random() * 5) + 1,
+  createdAt: new Date(),
+}));
 
-  // Mock data for FlatList
-  const mockData: ListItem[] = [
-    { id: '1', title: 'React Native', description: 'Cross-platform mobile development' },
-    { id: '2', title: 'TypeScript', description: 'Type-safe JavaScript superset' },
-    { id: '3', title: 'Expo', description: 'Development platform for React Native' },
-  ];
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
-  // Component tips data
-  const componentTips: ComponentTip[] = [
-    { name: 'SafeAreaView', tip: 'Handles device notches and status bars automatically' },
-    { name: 'ScrollView', tip: 'Use for small lists; FlatList for large datasets' },
-    { name: 'FlatList', tip: 'Optimized for large lists with lazy rendering' },
-    { name: 'TextInput', tip: 'Always use controlled components with state' },
-    { name: 'TouchableOpacity', tip: 'Provides visual feedback on press' },
-    { name: 'Modal', tip: 'Use sparingly; consider navigation instead' },
-    { name: 'KeyboardAvoidingView', tip: 'Essential for forms on mobile' },
-  ];
+const BREAKPOINTS = {
+  small: 360,
+  medium: 768,
+  large: 1024,
+} as const;
 
-  // Simulate loading
-  const simulateLoading = () => {
-    setLoading(true);
-    setTimeout(() => setLoading(false), 2000);
-  };
+const isSmallDevice = SCREEN_WIDTH < BREAKPOINTS.small;
+const isTablet = SCREEN_WIDTH >= BREAKPOINTS.medium;
+
+const useDebounce = (value: string, delay: number) => {
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
   useEffect(() => {
-    // StatusBar configuration on mount
-    console.log('Home component mounted');
+    const handler = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delay);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [value, delay]);
+
+  return debouncedValue;
+};
+
+const ReactNativeLearningGuide: React.FC = () => {
+  const [counter, setCounter] = useState<number>(0);
+  const [textInput, setTextInput] = useState<string>("");
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<ListItem["category"]>("work");
+
+  const [isModalVisible, setIsModalVisible] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [imageError, setImageError] = useState<boolean>(false);
+
+  const [error, setError] = useState<string | null>(null);
+
+  const debouncedSearch = useDebounce(textInput, 300);
+
+  const filteredItems = useMemo(() => {
+    return MOCK_ITEMS.filter(
+      (item) =>
+        item.category === selectedCategory &&
+        (debouncedSearch === "" || item.title.toLowerCase().includes(debouncedSearch.toLowerCase()))
+    );
+  }, [selectedCategory, debouncedSearch]);
+
+  const statistics = useMemo(
+    () => ({
+      totalItems: MOCK_ITEMS.length,
+      workItems: MOCK_ITEMS.filter((item) => item.category === "work").length,
+      personalItems: MOCK_ITEMS.filter((item) => item.category === "personal").length,
+      highPriorityItems: MOCK_ITEMS.filter((item) => item.priority >= 4).length,
+    }),
+    []
+  );
+
+  const handleIncrement = useCallback(() => {
+    setCounter((prev) => prev + 1);
   }, []);
 
-  // FlatList render item
-  const renderItem = ({ item }: { item: ListItem }) => (
-    <View style={styles.listItem}>
-      <Text style={styles.listTitle}>{item.title}</Text>
-      <Text style={styles.listDescription}>{item.description}</Text>
+  const handleUserSelect = useCallback((user: User) => {
+    setSelectedUser(user);
+    setCounter((prev) => prev + 1);
+  }, []);
+
+  const handleCategoryChange = useCallback((category: ListItem["category"]) => {
+    setSelectedCategory(category);
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      setError(null);
+    } catch (error: unknown) {
+      console.error('Refresh failed:', error);
+      if (error instanceof Error) {
+        setError(error.message);
+      } else {
+        setError('Failed to refresh data');
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  const simulateError = useCallback(() => {
+    Alert.alert("Error Simulation", "This demonstrates error handling in React Native", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "OK",
+        onPress: () => setError("Simulated error occurred"),
+      },
+    ]);
+  }, []);
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const initializeApp = async () => {
+      try {
+        if (mounted) setIsLoading(true);
+
+        // จำลอง API / init
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+
+        if (mounted) setError(null);
+      } catch (error: unknown) {
+        // log ข้อผิดพลาดเพื่อช่วย debug
+        console.error("initializeApp failed:", error);
+
+        if (mounted) {
+          setError(error instanceof Error ? error.message : "Failed to initialize app");
+        }
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+
+    initializeApp();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (debouncedSearch) {
+      console.log(`Searching for: ${debouncedSearch}`);
+    }
+  }, [debouncedSearch]);
+
+  const renderUserItem = useCallback(
+    ({ item }: { item: User }) => (
+      <TouchableOpacity
+        style={styles.userCard}
+        onPress={() => handleUserSelect(item)}
+        accessibilityLabel={`Select user ${item.name}`}
+        accessibilityHint="Tap to select this user"
+      >
+        <View style={styles.userInfo}>
+          <View
+            style={[
+              styles.avatar,
+              { backgroundColor: item.isActive ? "#10B981" : "#6B7280" },
+            ]}
+          >
+            <Text style={styles.avatarText}>{item.name.charAt(0)}</Text>
+          </View>
+          <View style={styles.userDetails}>
+            <Text style={styles.userName}>{item.name}</Text>
+            <Text style={styles.userEmail}>{item.email}</Text>
+            <Text
+              style={[
+                styles.userStatus,
+                { color: item.isActive ? "#10B981" : "#6B7280" },
+              ]}
+            >
+              {item.isActive ? "🟢 Active" : "🔴 Inactive"}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    ),
+    [handleUserSelect]
+  );
+
+  const renderListItem = useCallback(
+    ({ item }: { item: ListItem }) => (
+      <Pressable
+        style={({ pressed }) => [styles.listItem, pressed && styles.listItemPressed]}
+        onPress={() => {
+          Alert.alert(item.title, `Category: ${item.category}\nPriority: ${item.priority}/5`, [
+            { text: "OK" },
+          ]);
+        }}
+      >
+        <View style={styles.listItemHeader}>
+          <Text style={styles.listItemTitle}>{item.title}</Text>
+          <View
+            style={[
+              styles.priorityBadge,
+              { backgroundColor: item.priority >= 4 ? "#EF4444" : "#6B7280" },
+            ]}
+          >
+            <Text style={styles.priorityText}>{item.priority}</Text>
+          </View>
+        </View>
+        {item.subtitle && <Text style={styles.listItemSubtitle}>{item.subtitle}</Text>}
+        <Text style={styles.listItemCategory}>📂 {item.category.toUpperCase()}</Text>
+      </Pressable>
+    ),
+    []
+  );
+
+  const renderCategoryButton = (category: ListItem["category"], icon: string) => (
+    <Pressable
+      key={category}
+      style={[
+        styles.categoryButton,
+        selectedCategory === category && styles.categoryButtonActive,
+      ]}
+      onPress={() => handleCategoryChange(category)}
+    >
+      <Text
+        style={[
+          styles.categoryButtonText,
+          selectedCategory === category && styles.categoryButtonTextActive,
+        ]}
+      >
+        {icon} {category.toUpperCase()}
+      </Text>
+    </Pressable>
+  );
+
+  const renderErrorCard = () => (
+    <View style={styles.errorCard}>
+      <Text style={styles.errorTitle}>❌ Error Occurred</Text>
+      <Text style={styles.errorMessage}>{error}</Text>
+      <View style={styles.errorActions}>
+        <View style={styles.errorActionButton}>
+          <Button title="Clear Error" onPress={clearError} />
+        </View>
+        <View style={styles.errorActionButton}>
+          <Button title="Retry" onPress={handleRefresh} />
+        </View>
+      </View>
     </View>
   );
 
-  const screenWidth = Dimensions.get('window').width;
-  const isAndroid = Platform.OS === 'android';
+  const renderStatistics = () => (
+    <View style={styles.statsContainer}>
+      <Text style={styles.statsTitle}>📊 Statistics</Text>
+      <View style={styles.statsGrid}>
+        <View style={styles.statItem}>
+          <Text style={styles.statNumber}>{statistics.totalItems}</Text>
+          <Text style={styles.statLabel}>Total Items</Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={styles.statNumber}>{statistics.workItems}</Text>
+          <Text style={styles.statLabel}>Work</Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={styles.statNumber}>{statistics.personalItems}</Text>
+          <Text style={styles.statLabel}>Personal</Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={styles.statNumber}>{statistics.highPriorityItems}</Text>
+          <Text style={styles.statLabel}>High Priority</Text>
+        </View>
+      </View>
+    </View>
+  );
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+        <ActivityIndicator size="large" color="#3B82F6" />
+        <Text style={styles.loadingText}>Loading React Native Guide...</Text>
+        <Text style={styles.loadingSubtext}>
+          Initializing components and setting up examples
+        </Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* StatusBar - Controls the app's status bar appearance */}
-      <StatusBar barStyle="dark-content" backgroundColor="#f0f0f0" />
-      
-      <KeyboardAvoidingView 
-        style={styles.flex}
-        behavior={isAndroid ? 'height' : 'padding'}
-        keyboardVerticalOffset={isAndroid ? 0 : 64}
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" translucent={false} />
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.keyboardAvoidingView}
       >
-        {/* ScrollView - Scrollable container for content that might overflow */}
-        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-          
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              colors={["#3B82F6"]}
+              tintColor="#3B82F6"
+            />
+          }
+        >
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>React Native Essentials</Text>
-            <TouchableOpacity 
-              style={styles.tipsButton}
-              onPress={() => setTipsModalVisible(true)}
-            >
-              <Text style={styles.tipsButtonText}>💡 Tips</Text>
-            </TouchableOpacity>
+            <Text style={styles.title}>📱 React Native + TypeScript Guide</Text>
+            <Text style={styles.subtitle}>Complete learning resource with real examples</Text>
+            <Text style={styles.deviceInfo}>
+              📟 Device: {Platform.OS} • {Math.round(SCREEN_WIDTH)}×{Math.round(SCREEN_HEIGHT)}
+              {isSmallDevice && " • Small Device"}
+              {isTablet && " • Tablet"}
+            </Text>
           </View>
 
-          {/* View - Basic container component, like a div in HTML */}
+          {/* Error Display */}
+          {error && renderErrorCard()}
+
+          {/* Statistics */}
+          {renderStatistics()}
+
+          {/* Interactive Counter */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>View & Text Components</Text>
-            <View style={[styles.colorBox, { backgroundColor: '#4A90E2' }]}>
-              <Text style={styles.whiteText}>This is a View with colored background</Text>
+            <Text style={styles.sectionTitle}>🔢 State Management Example</Text>
+            <Text style={styles.sectionDescription}>
+              Demonstrates useState, useCallback, and event handling
+            </Text>
+
+            <View style={styles.counterContainer}>
+              <Text style={styles.counterText}>Count: {counter}</Text>
+              <View style={styles.buttonRow}>
+                <View style={styles.buttonWrap}>
+                  <Button title="Increment" onPress={handleIncrement} />
+                </View>
+                <View style={styles.buttonWrap}>
+                  <Button title="Reset" onPress={() => setCounter(0)} color="#EF4444" />
+                </View>
+                <View style={styles.buttonWrap}>
+                  <Button title="Add 10" onPress={() => setCounter((prev) => prev + 10)} color="#10B981" />
+                </View>
+              </View>
             </View>
           </View>
 
-          {/* TextInput - Input field for user text entry */}
+          {/* TextInput Example */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>TextInput - Controlled Input</Text>
+            <Text style={styles.sectionTitle}>⌨️ TextInput & Debouncing</Text>
+            <Text style={styles.sectionDescription}>Controlled input with debounced search (300ms delay)</Text>
+
             <TextInput
               style={styles.textInput}
-              placeholder="Type something here..."
+              placeholder="Type to search items..."
               value={textInput}
               onChangeText={setTextInput}
-              multiline={false}
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel="Search input"
             />
-            <Text style={styles.inputDisplay}>You typed: {textInput || 'Nothing yet'}</Text>
+
+            <View style={styles.searchInfo}>
+              <Text style={styles.inputPreview}>{`Current: "${textInput}"`}</Text>
+              <Text style={styles.inputPreview}>{`Debounced: "${debouncedSearch}"`}</Text>
+            </View>
           </View>
 
-          {/* Button & TouchableOpacity - Pressable elements */}
+          {/* User List (converted from FlatList -> mapped Views to avoid nested VirtualizedLists) */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Button & TouchableOpacity</Text>
-            <Button 
-              title={`Counter: ${counter}`}
-              onPress={() => setCounter(prev => prev + 1)}
-              color="#4A90E2"
-            />
-            <TouchableOpacity 
-              style={styles.customButton}
-              onPress={() => setCounter(0)}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.customButtonText}>Reset Counter (TouchableOpacity)</Text>
-            </TouchableOpacity>
-          </View>
+            <Text style={styles.sectionTitle}>👥 User List (TouchableOpacity)</Text>
+            <Text style={styles.sectionDescription}>User data and selection handling</Text>
 
-          {/* Pressable - Modern pressable component with more control */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Pressable - Modern Touch Handler</Text>
-            <Pressable
-              style={({ pressed }) => [
-                styles.pressableButton,
-                { opacity: pressed ? 0.5 : 1 }
-              ]}
-              onPress={() => Alert.alert('Pressable', 'Modern touch component pressed!')}
-            >
-              <Text style={styles.pressableButtonText}>Press Me (Pressable)</Text>
-            </Pressable>
-          </View>
+            <View>
+              {MOCK_USERS.map((u) => (
+                <View key={u.id} style={{ marginBottom: 12 }}>
+                  {renderUserItem({ item: u })}
+                </View>
+              ))}
+            </View>
 
-          {/* Image - Display images from URI or local assets */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Image - Remote & Fallback</Text>
-            {!imageError ? (
-              <Image
-                source={{ uri: 'https://placekitten.com/200/200' }}
-                style={styles.image}
-                onError={() => setImageError(true)}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={[styles.image, styles.imageFallback]}>
-                <Text>🖼️ Image failed to load</Text>
+            {selectedUser && (
+              <View style={styles.selectedUserInfo}>
+                <Text style={styles.selectedUserText}>Selected: {selectedUser.name}</Text>
               </View>
             )}
           </View>
 
-          {/* FlatList - Optimized list component for large datasets */}
+          {/* Category Filter */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>FlatList - Optimized List Rendering</Text>
-            <FlatList
-              data={mockData}
-              renderItem={renderItem}
-              keyExtractor={(item) => item.id}
-              style={styles.flatList}
-              scrollEnabled={false} // Disable scroll since we're in ScrollView
-            />
+            <Text style={styles.sectionTitle}>🏷️ Category Filter (Pressable)</Text>
+            <Text style={styles.sectionDescription}>Pressable buttons with visual feedback</Text>
+
+            <View style={styles.categoryContainer}>
+              {renderCategoryButton("work", "💼")}
+              {renderCategoryButton("personal", "🏠")}
+              {renderCategoryButton("other", "📋")}
+            </View>
           </View>
 
-          {/* Modal trigger and ActivityIndicator */}
+          {/* Filtered Items List (converted from FlatList -> mapped Views) */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Modal & ActivityIndicator</Text>
-            <TouchableOpacity 
-              style={styles.modalButton}
-              onPress={() => setModalVisible(true)}
-            >
-              <Text style={styles.modalButtonText}>Open Modal</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={styles.loadingButton}
-              onPress={simulateLoading}
-              disabled={loading}
-            >
-              <Text style={styles.loadingButtonText}>
-                {loading ? 'Loading...' : 'Simulate Loading'}
-              </Text>
-            </TouchableOpacity>
-            
-            {loading && (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#4A90E2" />
-                <Text style={styles.loadingText}>Loading data...</Text>
-              </View>
-            )}
+            <Text style={styles.sectionTitle}>📝 Filtered Items ({filteredItems.length} items)</Text>
+            <Text style={styles.sectionDescription}>Memoized filtering based on category and search</Text>
+
+            <View>
+              {filteredItems.length === 0 ? (
+                <Text style={styles.emptyStateText}>
+                  {`No items found for "${selectedCategory}"`}
+                </Text>
+              ) : (
+                filteredItems.map((it) => (
+                  <View key={it.id} style={{ marginBottom: 12 }}>
+                    {renderListItem({ item: it })}
+                  </View>
+                ))
+              )}
+            </View>
           </View>
 
-          {/* Platform and Dimensions info */}
+          {/* Image Example */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Platform & Dimensions</Text>
-            <Text style={styles.infoText}>Platform: {Platform.OS}</Text>
-            <Text style={styles.infoText}>Screen Width: {screenWidth.toFixed(0)}px</Text>
-            <Text style={styles.infoText}>Android Specific: {isAndroid ? 'Yes' : 'No'}</Text>
-          </View>
+            <Text style={styles.sectionTitle}>🖼️ Image with Error Handling</Text>
+            <Text style={styles.sectionDescription}>Remote image loading with fallback UI</Text>
 
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      {/* Modal - Overlay component for dialogs and overlays */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={modalVisible}
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Example Modal</Text>
-            <Text style={styles.modalText}>
-              This is a Modal component. It overlays the main content and can be dismissed.
-            </Text>
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Close Modal</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Tips Modal */}
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={tipsModalVisible}
-        onRequestClose={() => setTipsModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Component Tips</Text>
-            <FlatList
-              data={componentTips}
-              keyExtractor={(item) => item.name}
-              renderItem={({ item }) => (
-                <View style={styles.tipItem}>
-                  <Text style={styles.tipName}>{item.name}:</Text>
-                  <Text style={styles.tipText}>{item.tip}</Text>
+            <View style={styles.imageContainer}>
+              {!imageError ? (
+                <Image
+                  source={{ uri: "https://picsum.photos/200/200?random=42" }}
+                  style={styles.sampleImage}
+                  onError={() => setImageError(true)}
+                />
+              ) : (
+                <View style={styles.imageFallback}>
+                  <Text style={styles.fallbackText}>🚫 Image Failed</Text>
+                  <Text style={styles.fallbackSubtext}>Click to retry</Text>
                 </View>
               )}
-              style={styles.tipsList}
-            />
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setTipsModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Got it!</Text>
-            </TouchableOpacity>
+
+              <TouchableOpacity style={styles.imageButton} onPress={() => setImageError((prev) => !prev)}>
+                <Text style={styles.imageButtonText}>{imageError ? "Retry Image" : "Simulate Error"}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      </Modal>
+
+          {/* Action Buttons */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>⚡ Actions & Modal</Text>
+
+            <View style={styles.actionGrid}>
+              <TouchableOpacity style={styles.actionButton} onPress={() => setIsModalVisible(true)}>
+                <Text style={styles.actionButtonText}>📋 Open Guide</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[styles.actionButton, styles.dangerButton]} onPress={simulateError}>
+                <Text style={styles.actionButtonText}>❌ Test Error</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.actionButton, styles.successButton]}
+                onPress={() => Alert.alert("Success!", "This is a success message")}
+              >
+                <Text style={styles.actionButtonText}>✅ Show Alert</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.actionButton} onPress={handleRefresh}>
+                <Text style={styles.actionButtonText}>🔄 Refresh</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.bottomSpacer} />
+        </ScrollView>
+
+        {/* Modal */}
+        <Modal visible={isModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setIsModalVisible(false)}>
+          <SafeAreaView style={styles.modalContainer}>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <Text style={styles.modalTitle}>📖 React Native Learning Guide</Text>
+
+              <Text style={styles.modalSection}>🏗️ Architecture Best Practices:</Text>
+              <Text style={styles.modalText}>
+                • Use TypeScript interfaces for type safety{'\n'}
+                • Implement proper error handling{'\n'}
+                • Optimize with useCallback and useMemo{'\n'}
+                • Handle loading and empty states{'\n'}
+                • Make components accessible
+              </Text>
+
+              <Text style={styles.modalSection}>⚡ Performance Tips:</Text>
+              <Text style={styles.modalText}>
+                • Use FlatList for large lists{'\n'}
+                • Implement debouncing for search{'\n'}
+                • Memoize expensive calculations{'\n'}
+                • Optimize images and assets{'\n'}
+                • Use KeyboardAvoidingView properly
+              </Text>
+
+              <Text style={styles.modalSection}>🎯 Components Demonstrated:</Text>
+              <Text style={styles.modalText}>
+                ✅ SafeAreaView - Safe area handling{'\n'}
+                ✅ ScrollView - Scrollable content{'\n'}
+                ✅ FlatList - Efficient lists{'\n'}
+                ✅ TextInput - User input{'\n'}
+                ✅ Image - Image display with fallback{'\n'}
+                ✅ TouchableOpacity - Touch feedback{'\n'}
+                ✅ Pressable - Modern touch handling{'\n'}
+                ✅ Modal - Overlay content{'\n'}
+                ✅ ActivityIndicator - Loading states{'\n'}
+                ✅ StatusBar - Status bar control{'\n'}
+                ✅ KeyboardAvoidingView - Keyboard handling{'\n'}
+                ✅ RefreshControl - Pull to refresh
+              </Text>
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity style={styles.closeButton} onPress={() => setIsModalVisible(false)}>
+                  <Text style={styles.closeButtonText}>Close Guide</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
 
-// StyleSheet - Centralized styling (similar to CSS)
 const styles = StyleSheet.create({
+  // Container Styles
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#F8FAFC",
   },
-  flex: {
+  keyboardAvoidingView: {
     flex: 1,
   },
-  scrollView: {
-    flex: 1,
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 32,
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+  },
+
+  // Header Styles
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    marginBottom: 24,
+    alignItems: "center",
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333',
+    fontSize: isSmallDevice ? 20 : 24,
+    fontWeight: "800",
+    color: "#1F2937",
+    textAlign: "center",
+    marginBottom: 8,
   },
-  tipsButton: {
-    backgroundColor: '#4A90E2',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
+  subtitle: {
+    fontSize: 16,
+    color: "#6B7280",
+    textAlign: "center",
+    marginBottom: 4,
   },
-  tipsButtonText: {
-    color: 'white',
-    fontSize: 14,
-    fontWeight: '600',
+  deviceInfo: {
+    fontSize: 12,
+    color: "#9CA3AF",
+    textAlign: "center",
   },
+
+  // Section Styles
   section: {
-    backgroundColor: 'white',
-    marginHorizontal: 16,
-    marginVertical: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
     padding: 16,
-    borderRadius: 8,
-    shadowColor: '#000',
+    marginBottom: 16,
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 12,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginBottom: 4,
   },
-  colorBox: {
-    padding: 20,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  whiteText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  textInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#f9f9f9',
-  },
-  inputDisplay: {
-    marginTop: 8,
+  sectionDescription: {
     fontSize: 14,
-    color: '#666',
-    fontStyle: 'italic',
+    color: "#6B7280",
+    marginBottom: 16,
+    lineHeight: 20,
   },
-  customButton: {
-    backgroundColor: '#FF6B6B',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  customButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  pressableButton: {
-    backgroundColor: '#50C878',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  pressableButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  image: {
-    width: 200,
-    height: 200,
-    borderRadius: 8,
-    alignSelf: 'center',
-  },
-  imageFallback: {
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderStyle: 'dashed',
-  },
-  flatList: {
-    maxHeight: 200,
-  },
-  listItem: {
-    backgroundColor: '#f9f9f9',
-    padding: 12,
-    borderRadius: 6,
-    marginBottom: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: '#4A90E2',
-  },
-  listTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  listDescription: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 4,
-  },
-  modalButton: {
-    backgroundColor: '#9B59B6',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  modalButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  loadingButton: {
-    backgroundColor: '#F39C12',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  loadingButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  loadingContainer: {
-    alignItems: 'center',
+
+  // Loading Styles
+  loadingText: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#1F2937",
     marginTop: 16,
   },
-  loadingText: {
+  loadingSubtext: {
+    fontSize: 14,
+    color: "#6B7280",
     marginTop: 8,
-    fontSize: 14,
-    color: '#666',
+    textAlign: "center",
   },
-  infoText: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 4,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: 'white',
-    margin: 20,
+
+  // Error Styles
+  errorCard: {
+    backgroundColor: "#FEF2F2",
     borderRadius: 12,
-    padding: 20,
-    minWidth: 300,
-    maxHeight: '80%',
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "#FECACA",
   },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  errorTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#DC2626",
+    marginBottom: 8,
+  },
+  errorMessage: {
+    fontSize: 14,
+    color: "#991B1B",
     marginBottom: 12,
-    textAlign: 'center',
-    color: '#333',
   },
-  modalText: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 20,
-    lineHeight: 22,
+  errorActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  closeButton: {
-    backgroundColor: '#4A90E2',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
+  errorActionButton: {
+    flex: 1,
+    marginHorizontal: 6,
   },
-  closeButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  tipsList: {
-    maxHeight: 300,
+
+  // Statistics Styles
+  statsContainer: {
+    backgroundColor: "#F0F9FF",
+    borderRadius: 16,
+    padding: 16,
     marginBottom: 16,
   },
-  tipItem: {
+  statsTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#1E40AF",
     marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    textAlign: "center",
   },
-  tipName: {
+  statsGrid: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+  statItem: {
+    alignItems: "center",
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#1E40AF",
+  },
+  statLabel: {
+    fontSize: 12,
+    color: "#3B82F6",
+    marginTop: 4,
+  },
+
+  // Counter Styles
+  counterContainer: {
+    alignItems: "center",
+  },
+  counterText: {
+    fontSize: 32,
+    fontWeight: "800",
+    color: "#1F2937",
+    marginBottom: 16,
+  },
+  buttonRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+  },
+  buttonWrap: {
+    flex: 1,
+    marginHorizontal: 6,
+  },
+
+  // Input Styles
+  textInput: {
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    borderRadius: 12,
+    padding: 16,
     fontSize: 16,
-    fontWeight: '600',
-    color: '#4A90E2',
+    backgroundColor: "#FFFFFF",
+    marginBottom: 12,
+  },
+  searchInfo: {
+    backgroundColor: "#F3F4F6",
+    borderRadius: 8,
+    padding: 12,
+  },
+  inputPreview: {
+    fontSize: 14,
+    color: "#374151",
     marginBottom: 4,
   },
-  tipText: {
+
+  // User Card Styles
+  userCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  userInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  avatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  avatarText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  userDetails: {
+    flex: 1,
+  },
+  userName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+  },
+  userEmail: {
     fontSize: 14,
-    color: '#666',
-    lineHeight: 18,
+    color: "#6B7280",
+    marginTop: 2,
+  },
+  userStatus: {
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: 4,
+  },
+  selectedUserInfo: {
+    backgroundColor: "#EEF2FF",
+    borderRadius: 8,
+    padding: 12,
+    marginTop: 12,
+  },
+  selectedUserText: {
+    fontSize: 14,
+    color: "#3B82F6",
+    fontWeight: "600",
+  },
+
+  // Category Styles
+  categoryContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  categoryButton: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginHorizontal: 6,
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E6EEF8",
+  },
+  categoryButtonActive: {
+    backgroundColor: "#DBEAFE",
+    borderColor: "#BFDBFE",
+  },
+  categoryButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  categoryButtonTextActive: {
+    color: "#1E40AF",
+  },
+
+  separator: {
+    height: 12,
+  },
+
+  // ListItem Styles
+  listItem: {
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  listItemPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.997 }],
+  },
+  listItemHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  listItemTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  priorityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  priorityText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+  listItemSubtitle: {
+    fontSize: 14,
+    color: "#6B7280",
+    marginBottom: 6,
+  },
+  listItemCategory: {
+    fontSize: 12,
+    color: "#9CA3AF",
+  },
+
+  emptyState: {
+    padding: 16,
+    alignItems: "center",
+  },
+  emptyStateText: {
+    color: "#6B7280",
+  },
+
+  // Image Styles
+  imageContainer: {
+    alignItems: "center",
+  },
+  sampleImage: {
+    width: 200,
+    height: 200,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  imageFallback: {
+    width: 200,
+    height: 200,
+    borderRadius: 12,
+    backgroundColor: "#F3F4F6",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  fallbackText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#6B7280",
+  },
+  fallbackSubtext: {
+    fontSize: 12,
+    color: "#9CA3AF",
+  },
+  imageButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "#E6EEF8",
+  },
+  imageButtonText: {
+    fontWeight: "700",
+    color: "#1E40AF",
+  },
+
+  // Actions
+  actionGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
+  actionButton: {
+    flexBasis: "48%",
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: "#EEF2FF",
+    marginBottom: 8,
+    alignItems: "center",
+  },
+  dangerButton: {
+    backgroundColor: "#FEE2E2",
+  },
+  successButton: {
+    backgroundColor: "#ECFDF5",
+  },
+  actionButtonText: {
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+
+  // Modal
+  modalContainer: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+  },
+  modalContent: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  modalSection: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginTop: 12,
+  },
+  modalText: {
+    fontSize: 14,
+    color: "#374151",
+    marginTop: 8,
+    lineHeight: 20,
+  },
+  modalActions: {
+    marginTop: 24,
+    alignItems: "center",
+  },
+  closeButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: "#1E40AF",
+  },
+  closeButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+
+  bottomSpacer: {
+    height: 40,
   },
 });
 
-export default Home;
+export default ReactNativeLearningGuide;
